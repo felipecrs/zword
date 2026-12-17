@@ -791,6 +791,16 @@ Row 85 (`ARM32_INDIRECT_PROFILE`, `src/arm32_indirect_ir.rs`) is the dispatcher 
 
 Not lifted by schema 61, and still printed as an unsupported effect: the 16-bit `ADCS`, `SBCS` and shifts by a register, `RBIT`, the two-lane extends (`UXTB16` and the like), and anything in an IT block that earlier schemas leave partial.
 
+## ARM32 frames (semantic row 86, IR schema 62)
+
+Row 86 (`ARM32_FRAMES_PROFILE`) is the dispatcher of `current()` after row 85. It is selected for the ARM32 graphs row 85 selects whenever row 85 is their earlier selection; every other graph keeps row 85's selection and text, and rows 85 and earlier keep their own, so artifacts stored under them replay unchanged. IR schema 62 lifts every other architecture as schema 61 does. Row 86 does everything row 85 does, and:
+
+- **APCS frames** (A32 code built with frame pointers, such as a Linux 4.x kernel module). `push {..., fp, ip, lr, pc}` moves SP down by all its slots and stores the registers, but not the PC's slot (the instruction's address plus 8), which nothing reads back. The epilogue `ldm sp, {..., sp, pc}` is a return: each register of the list, SP included, takes the word at its place in the list, and the PC takes the word the prologue stored for LR. With a condition (`ldmeq sp, {..., sp, pc}`) it is a conditional branch to the same return after it, as `POPcc {..., pc}` is. The analysis of the current profile (one-function commands, sweep v193) reads the `ldm` as a return (`DecodeProfile::Frames`); under sweep v134 (`AnalysisProfile::PreArm32Frames`) the graph keeps it an indirect branch, and a function that ends in one stays partial as before. Discovery decodes as v134 does, so the candidates of an image are the same under both sweeps.
+- **The function tracer** (GCC `-pg`, as the Linux kernel builds with it). A call of `__gnu_mcount_nc`, named by the image's symbols (`str lr, [sp, #-4]!; bl __gnu_mcount_nc`), is no AAPCS32 call: it pops the saved LR (SP moves back up by four) and keeps R0-R3, so the function's first argument is not read as a result of the hook. A call of `mcount` or `_mcount` changes nothing. The return address the hook leaves in IP is not modeled. Earlier rows print these as ordinary calls, with the result in R0.
+- **Conditional compares and SP blocks.** `cmp`, `cmn`, `tst` and `teq` under a condition update the flags where it holds (`Effect::Arm32GuardedFlags`); the same with a result register (`subsne`) stays unmodeled, as its write would not be guarded. A32 `stm sp, {...}` and `ldm sp, {...}` without write-back, and without SP or the PC in the list, are plain blocks of loads and stores.
+
+Sweep v193 is v134 with row 86 and the analyzer `+reachable-disassembly-arm32-elf-frames-v1`. Sweep v134 keeps IR schema 61, row 85 and its graphs.
+
 ## What the text does not claim
 
 These print where zword could not recover the meaning; a reader or a compiler must not treat them as behaviour:

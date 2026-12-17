@@ -1344,6 +1344,11 @@ pub(crate) use sparc_delay::{BEFORE_SLOT as SPARC_BEFORE_SLOT, SLOT_END as SPARC
 /// `DecodeProfile::System` (coprocessor, `SVC` and media encodings).
 /// Earlier profiles and raw firmware views keep `SVC` a trap that ends the
 /// path and those A32 encodings without a flow.
+///
+/// `frames` is the rest of what sweep v193 and one-function commands add:
+/// A32 code decodes with `DecodeProfile::Frames`, which also reads the APCS
+/// epilogue `LDM SP, {..., SP, PC}` as a return. Sweep v134 analyzes with
+/// `System` alone (`AnalysisProfile::PreArm32Frames`).
 mod arm32_elf_current {
     use std::cell::Cell;
 
@@ -1351,24 +1356,33 @@ mod arm32_elf_current {
 
     thread_local! {
         static ACTIVE: Cell<bool> = const { Cell::new(false) };
+        static FRAMES: Cell<bool> = const { Cell::new(false) };
     }
 
-    /// Restores the previous setting when dropped.
-    pub(super) struct Guard(bool);
+    /// Restores the previous settings when dropped.
+    pub(super) struct Guard(bool, bool);
 
     impl Drop for Guard {
         fn drop(&mut self) {
-            let previous = self.0;
+            let (previous, frames) = (self.0, self.1);
             ACTIVE.with(|active| active.set(previous));
+            FRAMES.with(|active| active.set(frames));
         }
     }
 
-    pub(super) fn enter(returns: bool) -> Guard {
-        Guard(ACTIVE.with(|active| active.replace(returns)))
+    pub(super) fn enter(returns: bool, frames: bool) -> Guard {
+        Guard(
+            ACTIVE.with(|active| active.replace(returns)),
+            FRAMES.with(|active| active.replace(returns && frames)),
+        )
     }
 
     pub(super) fn active() -> bool {
         ACTIVE.with(Cell::get)
+    }
+
+    pub(super) fn frames() -> bool {
+        FRAMES.with(Cell::get)
     }
 
     /// `SVC #imm`: Thumb `DF imm8`, or an unconditional A32 `EF imm24`.
@@ -2263,6 +2277,13 @@ pub(crate) enum AnalysisProfile {
     /// caller cleanup from a conditional plain return and bound nested
     /// return inference.
     I386CallerCleanup,
+    /// `Current` as sweep v134 saves it for a linked ARM32 ELF: the APCS
+    /// epilogue `LDM SP, {..., SP, PC}` is an indirect branch, not the
+    /// return of `DecodeProfile::Frames` that sweep v193 and one-function
+    /// commands read. Identical to `Current` for every other format and
+    /// architecture; keeps analyzer
+    /// `+reachable-disassembly-arm32-elf-core-v1`.
+    PreArm32Frames,
 }
 
 impl AnalysisProfile {
@@ -2293,6 +2314,7 @@ impl AnalysisProfile {
                 | Self::PreShiftedDispatch
                 | Self::PreSignedDispatch
                 | Self::PreUnguardedTables
+                | Self::PreArm32Frames
                 | Self::PreLinuxSyscalls
                 | Self::PreMachoUnwindRows
                 | Self::PreDarwinSyscalls
@@ -2334,6 +2356,7 @@ impl AnalysisProfile {
             | Self::PreShiftedDispatch
             | Self::PreSignedDispatch
             | Self::PreUnguardedTables
+            | Self::PreArm32Frames
             | Self::PreLinuxSyscalls
             | Self::PreMachoUnwindRows
             | Self::PreDarwinSyscalls
@@ -2387,6 +2410,7 @@ impl AnalysisProfile {
             | Self::PreShiftedDispatch
             | Self::PreSignedDispatch
             | Self::PreUnguardedTables
+            | Self::PreArm32Frames
             | Self::PeAnySizeDirectory => PeUnwindRule::ANY_SIZE,
             Self::PrePeTolerantDirectory | Self::PreUnoptimizedDispatch => PeUnwindRule {
                 in_code: true,
@@ -2820,8 +2844,16 @@ fn analyze_whole_function(
     // `PreUnguardedTables`, every other profile that is `Current` here as
     // itself, and keeps the graphs it was saved with.
     let unguarded_tables = profile == AnalysisProfile::Current;
+    // Only `Current` itself reads the APCS epilogue of an ARM32 ELF as a
+    // return (sweep v193, one-function commands; `DecodeProfile::Frames`).
+    // Sweep v134 arrives as `PreArm32Frames`, which is `Current` without it.
+    let arm32_frames = profile == AnalysisProfile::Current;
     let legacy_shifted_immediates = profile == AnalysisProfile::PreSignedDispatch;
-    let profile = if legacy_shifted_immediates || profile == AnalysisProfile::PreUnguardedTables {
+    let profile = if legacy_shifted_immediates
+        || matches!(
+            profile,
+            AnalysisProfile::PreUnguardedTables | AnalysisProfile::PreArm32Frames
+        ) {
         AnalysisProfile::Current
     } else {
         profile
@@ -3113,6 +3145,7 @@ fn analyze_whole_function(
         unwind_in_code,
         noreturn_closure,
         arm32_elf_core,
+        arm32_frames,
         unoptimized_dispatch,
         linux_syscalls,
         macho_unwind_rows,
@@ -3329,6 +3362,7 @@ pub(crate) fn analyze_function_by_handler_kind(
         PeUnwindRule::from(false),
         false,
         false,
+        false,
         crate::jump_table::DispatchForms::default(),
         true,
         crate::macho_unwind::RowOrder::Libunwind,
@@ -3348,6 +3382,7 @@ fn analyze_function_as(
     unwind_in_code: PeUnwindRule,
     noreturn_closure: bool,
     arm32_elf_core: bool,
+    arm32_frames: bool,
     unoptimized_dispatch: crate::jump_table::DispatchForms,
     linux_syscalls: bool,
     macho_unwind_rows: crate::macho_unwind::RowOrder,
@@ -3370,6 +3405,7 @@ fn analyze_function_as(
             unwind_in_code,
             noreturn_closure,
             arm32_elf_core,
+            arm32_frames,
             unoptimized_dispatch,
             linux_syscalls,
             macho_unwind_rows,
@@ -3464,6 +3500,7 @@ fn analyze_function_as(
     };
     let _elf_current_scope = arm32_elf_current::enter(
         arm32_elf_core && image.info.format == "elf" && isa.arm_mode().is_some(),
+        arm32_frames,
     );
     let linux_syscalls =
         linux_syscalls && image.info.format == "elf" && isa == InstructionSet::Aarch64;
@@ -6695,6 +6732,11 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_TEXT: bool>(
                 | AnalysisProfile::PreArm32Parallel
         );
     let arm32_profile = match profile {
+        AnalysisProfile::Current | AnalysisProfile::PreAarch64CalleeWrites
+            if arm32_elf_current::frames() =>
+        {
+            DecodeProfile::Frames
+        }
         AnalysisProfile::Current | AnalysisProfile::PreAarch64CalleeWrites
             if arm32_elf_current::active() =>
         {
