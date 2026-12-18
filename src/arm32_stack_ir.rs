@@ -135,9 +135,10 @@ fn multiple(list: u16, forbidden: u16, minimum: u32, op: fn(u16) -> StackOp) -> 
 }
 
 /// A pushed PC (A32 only: the APCS frame's `push {..., fp, ip, lr, pc}`)
-/// takes the highest slot and stores the address of the push plus 8,
-/// which nothing reads back: the slot is left unwritten, the others stay
-/// where `bytes` puts them.
+/// takes the highest slot and stores the address of the push plus 8 or 12
+/// (the architecture leaves it to the implementation), which nothing reads
+/// back: the slot is left unwritten, the others stay where `bytes` puts
+/// them.
 fn push(list: u16) -> Vec<Effect> {
     let bytes = list.count_ones() * 4;
     let Location::Memory { address, .. } = memory(SP, -i64::from(bytes)) else {

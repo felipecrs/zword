@@ -540,8 +540,8 @@ fn partial_thumb_it(reason: &str) -> Lifted {
 }
 
 /// The taken successor the graph gave an A32 conditional return (decoded
-/// under `DecodeProfile::System`): the address of the same return without
-/// its condition.
+/// under `DecodeProfile::System` or `Frames`): the address of the same
+/// return without its condition.
 fn return_site(record: &InstructionRecord, decoded: &Decoded) -> Option<u64> {
     decoded.a32_return_word()?;
     let next = u64::from((record.address as u32).wrapping_add(record.size));
@@ -993,7 +993,8 @@ fn a32_data_processing(word: u32, address: u64, frames: bool) -> Option<Lifted> 
 /// rotation goes round by the count modulo 32), and `MVN` inverts the
 /// result, under any condition. `MOVS` of `LSL`, `LSR` or `ASR` sets the
 /// flags by `FlagRule::Arm32ShiftCarry`; `RORS` and `MVNS` stay unmodeled.
-/// The analysis decodes these words under `DecodeProfile::System` only.
+/// The analysis decodes these words under `DecodeProfile::System` or
+/// `Frames` only.
 fn a32_register_shift(word: u32) -> Option<Lifted> {
     let code = (word >> 28) as u8;
     if code == 15 || word & 0x0fa0_0090 != 0x01a0_0010 || (word >> 16) & 15 != 0 {
@@ -1908,7 +1909,7 @@ mod tests {
 
     /// `lsl r2, ip, r3`, `asrne r0, r1, r2`, `mvn r0, r1, lsr r2` and
     /// `lsls r0, r1, r2` (A32 register-shifted MOV/MVN, which the
-    /// analysis decodes under `DecodeProfile::System`).
+    /// analysis decodes under `DecodeProfile::System` or `Frames`).
     #[test]
     fn a32_register_shifted_moves_are_lifted_from_schema_61() {
         use crate::ir::ARM32_INDIRECT_IR_SCHEMA_VERSION as SCHEMA;

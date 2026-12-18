@@ -211,9 +211,9 @@ impl Decoded {
         self.len != 0 && self.flow.is_none()
     }
 
-    /// For an A32 return with a condition (`DecodeProfile::System`), the
-    /// same return without the condition: the word whose execution is the
-    /// conditional return's taken path.
+    /// For an A32 return with a condition (`DecodeProfile::System`;
+    /// `Frames` for the APCS `LDM`), the same return without the condition:
+    /// the word whose execution is the conditional return's taken path.
     pub(crate) fn a32_return_word(&self) -> Option<u32> {
         match self.extension {
             Some(Extension::A32System(a32_system::Kind::ConditionalReturn, word, _)) => {

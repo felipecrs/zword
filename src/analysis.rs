@@ -442,11 +442,11 @@ pub(crate) fn observed_arm_mode_with(
 }
 
 /// A32 conditional return (`BXcc LR`, `POPcc {..., pc}` and the like,
-/// `DecodeProfile::System`): its taken path returns exactly as executing
-/// the same return without the condition does. The nearest such word after
-/// it (within 16 KiB of the same mapped code, before `read_end`) stands for
-/// that path, so the graph has a block that returns, as for a PowerPC
-/// conditional `bclr`.
+/// `DecodeProfile::System`, or `Frames` for `LDMcc SP, {..., PC}`): its
+/// taken path returns exactly as executing the same return without the
+/// condition does. The nearest such word after it (within 16 KiB of the same
+/// mapped code, before `read_end`) stands for that path, so the graph has a
+/// block that returns, as for a PowerPC conditional `bclr`.
 fn arm32_return_site(
     source: &impl CodeSource,
     instruction: &DecodedInstruction,
@@ -10394,6 +10394,52 @@ pub(crate) mod shifted_dispatch_tests {
         assert!(
             read(profile::before_current_signature_reads()).0
                 == callee_reads::pinned_analysis_profile(&image)
+        );
+        Ok(())
+    }
+
+    /// Sweep v134 analyzed A32 code without the APCS rule
+    /// (`PreArm32Frames`): the epilogue `ldm sp, {fp, sp, pc}` is an
+    /// indirect branch there, so the graph of such a function is not
+    /// complete. `Current` reads it as the return it is. The words are
+    /// written here from the instruction set, over `_start` of the Cortex-A
+    /// fixture.
+    #[test]
+    fn the_apcs_epilogue_is_a_return_only_under_the_frames_analysis() -> Result<()> {
+        let mut bytes = include_bytes!("../tests/fixtures/arm32_modes/cortex-a.elf").to_vec();
+        let words: [u32; 5] = [
+            0xe1a0_c00d, // mov ip, sp
+            0xe92d_d800, // push {fp, ip, lr, pc}
+            0xe24c_b004, // sub fp, ip, #4
+            0xe280_0001, // add r0, r0, #1
+            0xe89d_a800, // ldm sp, {fp, sp, pc}
+        ];
+        // `_start` (0x100a8) is at file offset 0xa8, and begins push {r4, lr}.
+        assert_eq!(bytes[0xa8..0xac], [0x10, 0x40, 0x2d, 0xe9]);
+        for (index, word) in words.iter().enumerate() {
+            let at = 0xa8 + index * 4;
+            bytes[at..at + 4].copy_from_slice(&word.to_le_bytes());
+        }
+        let scratch = fixtures::Scratch::new("apcs-profile-split");
+        let path = fixtures::write(&scratch.0, &bytes);
+        let image = Image::open(&path)?;
+        let analyze = |profile| {
+            analyze_function_with_profile(
+                &image,
+                0x100a8,
+                crate::decompile::callee_reads::SIGNATURE_LIMITS,
+                profile,
+                None,
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            analyze(AnalysisProfile::Current).status,
+            AnalysisStatus::Complete
+        );
+        assert_ne!(
+            analyze(AnalysisProfile::PreArm32Frames).status,
+            AnalysisStatus::Complete
         );
         Ok(())
     }
