@@ -408,7 +408,7 @@ fn power_return_site(instruction: &DecodedInstruction, rest: &[u8], address: u64
 /// function symbols, a raw flash view's Thumb-only core, the entry point's
 /// bit 0, and with `elf_core` also the Thumb-only core a linked ARM ELF
 /// declares in its own metadata ([`Image::arm32_elf_core_mode`]):
-/// `AnalysisProfile::Current` (one-function commands, sweep v134) and v134
+/// `AnalysisProfile::Current` (one-function commands, sweeps v134 and v193) and v134
 /// discovery. Earlier profiles pass `false`, so their graphs and plans stay
 /// as they were saved.
 pub(crate) fn observed_arm_mode_with(
@@ -1338,7 +1338,7 @@ pub(crate) use pe_seh::{CONTINUATION_ENTRY_WARNING, DETACHED_WARNING_PREFIX};
 pub(crate) use sparc_delay::{BEFORE_SLOT as SPARC_BEFORE_SLOT, SLOT_END as SPARC_SLOT_END};
 
 /// Whether the analysis of an ARM32 ELF function runs under the current
-/// profile (one-function commands, sweep v134): set for one
+/// profile (one-function commands, sweeps v134 and v193): set for one
 /// `analyze_function_as` call, on the analysing thread. Then an `SVC`
 /// continues at the next instruction, and A32 code decodes with
 /// `DecodeProfile::System` (coprocessor, `SVC` and media encodings).
@@ -3113,7 +3113,7 @@ fn analyze_whole_function(
     let noreturn_closure = (matches!(profile, AnalysisProfile::Current)
         && (settles_noreturn_closure(image) || pe_noreturn_closure))
         || macho_noreturn;
-    // Only `Current` itself (one-function commands, sweep v134 for ARM32
+    // Only `Current` itself (one-function commands, sweeps v134 and v193 for ARM32
     // ELF) reads the Thumb-only core a linked ARM ELF declares in its own
     // metadata. ARM32 ELF sweeps v70 and earlier arrive under older
     // profiles and keep the graphs they were saved with; the profiles that

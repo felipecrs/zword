@@ -792,7 +792,8 @@ const ARM32_ELF_CORE_SWEEP_PROFILE: &str = concat!(identity_version!(), "+image-
 /// From v193: new sweeps of linked little-endian ARM32 ELF inputs, v134
 /// with IR schema 62 and the readable twin of the semantic row-86
 /// dispatcher (ARM32 APCS frames and the function tracer's hook, see
-/// `docs/pseudocode-semantics.md`) over graphs made under `AnalysisProfile::Current` (analyzer
+/// `docs/pseudocode-semantics.md`) over graphs made under
+/// `AnalysisProfile::Current` (analyzer
 /// `+reachable-disassembly-arm32-elf-frames-v1`), which read the APCS
 /// epilogue `LDM SP, {..., SP, PC}` as a return. Discovery and the layers
 /// of v134's key are v134's. v134 sweeps arrive as
@@ -9250,6 +9251,7 @@ mod tests {
             super::PE_X64_CARRIED_LOAD_SWEEP_PROFILE,
             super::ELF_AARCH64_SYSTEM_SWEEP_PROFILE,
             super::ARM32_ELF_CORE_SWEEP_PROFILE,
+            super::ARM32_ELF_FRAMES_SWEEP_PROFILE,
         ];
         let mut keys = Vec::new();
         for name in names {
@@ -9534,6 +9536,7 @@ user-definitions
             super::PE_X64_TOLERANT_DIRECTORY_SWEEP_PROFILE,
             super::PE_X64_NORETURN_CLOSURE_SWEEP_PROFILE,
             super::ARM32_ELF_CORE_SWEEP_PROFILE,
+            super::ARM32_ELF_FRAMES_SWEEP_PROFILE,
             super::RISCV_SWEEP_PROFILE,
             super::POWER_SWEEP_PROFILE,
             super::MIPS_SWEEP_PROFILE,
@@ -14472,7 +14475,7 @@ user-definitions
     }
 
     #[test]
-    fn v134_is_the_default_for_arm32_elf_and_v70_plans_keep_their_graphs() -> Result<()> {
+    fn v193_is_the_default_for_arm32_elf_and_older_plans_keep_their_graphs() -> Result<()> {
         let root = std::env::temp_dir().join(format!(
             "zword-sweep-v134-{}-{}",
             std::process::id(),
@@ -16710,6 +16713,7 @@ user-definitions
             ELF_X64_PLT_EXPORTS_SWEEP_PROFILE,
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -16788,6 +16792,7 @@ user-definitions
             ELF_X64_PLT_EXPORTS_SWEEP_PROFILE,
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -16863,6 +16868,7 @@ user-definitions
             ELF_X64_PLT_EXPORTS_SWEEP_PROFILE,
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -16941,6 +16947,7 @@ user-definitions
             ELF_X64_PLT_EXPORTS_SWEEP_PROFILE,
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -17011,6 +17018,7 @@ user-definitions
             ELF_X64_PLT_EXPORTS_SWEEP_PROFILE,
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -17082,6 +17090,7 @@ user-definitions
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ELF_AARCH64_PLT_EXPORTS_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -17157,6 +17166,7 @@ user-definitions
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ELF_AARCH64_PLT_EXPORTS_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {
@@ -17228,6 +17238,7 @@ user-definitions
             ELF_X64_UNOPTIMIZED_DISPATCH_SWEEP_PROFILE,
             ELF_AARCH64_PLT_EXPORTS_SWEEP_PROFILE,
             ARM32_ELF_CORE_SWEEP_PROFILE,
+            ARM32_ELF_FRAMES_SWEEP_PROFILE,
             MACHO_AARCH64_CALLEE_WRITES_SWEEP_PROFILE,
             MACHO_AARCH64_OBJC_MESSAGES_SWEEP_PROFILE,
         ] {

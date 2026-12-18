@@ -478,3 +478,71 @@ fn aapcs32_calls_show_their_arguments_and_keep_the_stack_pointer() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// A32 words as the little-endian bytes of a code section.
+fn a32(words: &[u32]) -> Vec<u8> {
+    words.iter().flat_map(|word| word.to_le_bytes()).collect()
+}
+
+/// The Cortex-A entry `_start` (`0x100a8`) with its first instructions
+/// replaced by `words`: push {r4, lr}; ldr r4, [pc, #0x20] come first in the
+/// original, and the replacement ends in a return, so nothing after it is
+/// reached.
+fn with_start(words: &[u32]) -> Vec<u8> {
+    let mut bytes = CORTEX_A.to_vec();
+    patch(
+        &mut bytes,
+        &[0x10, 0x40, 0x2d, 0xe9, 0x20, 0x40, 0x9f, 0xe5],
+        &a32(words),
+    );
+    bytes
+}
+
+/// GCC with frame pointers opens a function with `mov ip, sp; push {fp, ip,
+/// lr, pc}; sub fp, ip, #4` and leaves with `ldm sp, {fp, sp, pc}`. The
+/// words are written here from the instruction set, not taken from any
+/// other program: the push stores the PC slot nothing reads, the `ldm` is
+/// the return, and `ldmeq` is a return that only runs when its condition
+/// holds.
+#[test]
+fn apcs_frame_functions_return_through_ldm() {
+    let root = scratch("apcs-frame");
+    // add r0, r0, #1
+    let plain = with_start(&[
+        0xe1a0_c00d, // mov ip, sp
+        0xe92d_d800, // push {fp, ip, lr, pc}
+        0xe24c_b004, // sub fp, ip, #4
+        0xe280_0001, // add r0, r0, #1
+        0xe89d_a800, // ldm sp, {fp, sp, pc}
+    ]);
+    let input = write(&root, "apcs-plain.elf", &plain);
+    let reply = decompile(&root.join("plain"), &input, "0x100a8", false);
+    assert_eq!(reply["status"], "complete", "{reply}");
+    let text = pseudocode(&reply);
+    assert!(text.contains("return arm_r0 + 1"), "{text}");
+    for absent in ["__opaque", "arm_r13"] {
+        assert!(!text.contains(absent), "{absent}: {text}");
+    }
+
+    // cmp r0, #0; moveq r0, #1; ldmeq returns early; otherwise r0 = 2.
+    let early = with_start(&[
+        0xe1a0_c00d, // mov ip, sp
+        0xe92d_d800, // push {fp, ip, lr, pc}
+        0xe24c_b004, // sub fp, ip, #4
+        0xe350_0000, // cmp r0, #0
+        0x03a0_0001, // moveq r0, #1
+        0x089d_a800, // ldmeq sp, {fp, sp, pc}
+        0xe3a0_0002, // mov r0, #2
+        0xe89d_a800, // ldm sp, {fp, sp, pc}
+    ]);
+    let input = write(&root, "apcs-early.elf", &early);
+    let reply = decompile(&root.join("early"), &input, "0x100a8", false);
+    assert_eq!(reply["status"], "complete", "{reply}");
+    let text = pseudocode(&reply);
+    assert!(
+        text.contains("arm_r0 == 0") && text.contains("return 2"),
+        "{text}"
+    );
+    assert!(!text.contains("__opaque"), "{text}");
+    fs::remove_dir_all(root).unwrap();
+}
